@@ -487,6 +487,14 @@ export const defaultPortfolioData: PortfolioData = {
         {
           id: 'insights-main',
           text: "Insights is a global leader in workplace experience and learning, providing solutions that help organizations and their people improve their products and services through data, research and technology."
+        },
+        {
+          id: 'insights-details',
+          text: `<ul class="list-disc list-inside ml-6 mt-2">
+  <li>Worked within Dynamics 365, Dataverse, Microsoft Fabric and SharePoint to ensure data quality.</li>
+  <br>
+  <li>Implemented a “Sales Report” Agent via Copilot Studio, automating an estimated 16,400 hours of manual data gathering company-wide, per annum.</li>
+</ul>`
         }
       ]
     },
@@ -502,11 +510,10 @@ export const defaultPortfolioData: PortfolioData = {
         },
         {
           id: 'outlier-details',
-          text: `My work at Outlier consists of training AI models and reviewing their responses and provided code to make sure it is up to standard and there are no errors. I have worked on multiple projects, where I have had to:
-<ul class="list-disc list-inside ml-6 mt-2">
-  <li>Train AI models to respond to a specific prompt and rate their outputs based on truthfulness and other factors. This could take the form of complete code generation, refactoring, and testing.</li>
+          text: `<ul class="list-disc list-inside ml-6 mt-2">
+  <li>Generated, refactored and tested Python code and reviewed GitHub pull requests and issues to write problem statements, requirements and classifications.</li>
   <br>
-  <li>Review different GitHub pull requests and issues, where I would have to read through the code and provide problem statements, requirements, and classifications.</li>
+  <li>Evaluated and ranked outputs from frontier models (Claude, Gemini, GPT) for correctness, truthfulness and clarity. The results are used to train and improve future AI models.</li>
 </ul>`
         }
       ]
