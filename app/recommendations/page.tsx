@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Pencil, Plus, Quote, MessageSquareQuote } from 'lucide-react'
+import { Pencil, Plus, Quote, MessageSquareQuote, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react'
 import HoverText from '../components/HoverText'
 import EditableText from '../components/EditableText'
 import RecommendationModal from '../components/RecommendationModal'
@@ -38,6 +38,39 @@ interface CardProps {
   onEdit: () => void
 }
 
+interface ReorderProps {
+  index: number
+  count: number
+  busy: boolean
+  onMove: (to: number) => void
+  onDragStart: (e: React.DragEvent) => void
+  onDragEnd: () => void
+}
+
+const reorderButton =
+  'p-1.5 rounded-full text-gray-500 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none cursor-pointer'
+
+/** Admin-only strip above a card: drag the grip, or step it with the arrows. */
+const ReorderBar = ({ index, count, busy, onMove, onDragStart, onDragEnd }: ReorderProps) => (
+  <div className="flex items-center justify-between mb-1">
+    <button onClick={() => onMove(index - 1)} disabled={busy || index === 0} className={reorderButton} title="Move earlier" aria-label="Move earlier">
+      <ChevronLeft className="w-4 h-4" />
+    </button>
+    <span
+      draggable={!busy}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 cursor-grab active:cursor-grabbing select-none"
+      title="Drag to reorder"
+    >
+      <GripVertical className="w-4 h-4" /> {index + 1} of {count}
+    </span>
+    <button onClick={() => onMove(index + 1)} disabled={busy || index === count - 1} className={reorderButton} title="Move later" aria-label="Move later">
+      <ChevronRight className="w-4 h-4" />
+    </button>
+  </div>
+)
+
 const AdminPencil = ({ onEdit }: { onEdit: () => void }) => (
   <button
     onClick={onEdit}
@@ -63,7 +96,7 @@ const LinkedInCard = ({ rec, index, isAdmin, onEdit }: CardProps) => {
 
   return (
     <motion.article
-      className="break-inside-avoid mb-6 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
+      className="flex-1 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
@@ -102,7 +135,7 @@ const LinkedInCard = ({ rec, index, isAdmin, onEdit }: CardProps) => {
 
 const QuoteCard = ({ rec, index, isAdmin, onEdit }: CardProps) => (
   <motion.figure
-    className="break-inside-avoid mb-6 relative bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
+    className="flex-1 relative bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
     initial={{ opacity: 0, y: 20 }}
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true }}
@@ -135,7 +168,25 @@ export default function RecommendationsPage() {
   const isAdmin = useIsAdmin()
   const [selected, setSelected] = useState<Recommendation | null>(null)
 
-  const recommendations = data?.recommendations ?? DEFAULT_RECOMMENDATIONS
+  // Holds the new order while it is being saved, so a move shows immediately.
+  const [pending, setPending] = useState<Recommendation[] | null>(null)
+  const [dragged, setDragged] = useState<string | null>(null)
+
+  const recommendations = pending ?? data?.recommendations ?? DEFAULT_RECOMMENDATIONS
+
+  const move = async (id: string, to: number) => {
+    const from = recommendations.findIndex((r) => r.id === id)
+    if (pending || from === -1 || from === to || to < 0 || to >= recommendations.length) return
+    const next = [...recommendations]
+    next.splice(to, 0, ...next.splice(from, 1))
+    setPending(next)
+    const order = next.map((r) => r.id)
+    const saved = await save((draft) => {
+      draft.recommendations?.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    })
+    setPending(null)
+    if (!saved) alert('Could not save the new order.')
+  }
 
   const handleUpdate = async (updated: Recommendation) => {
     const saved = await save((draft) => {
@@ -162,7 +213,7 @@ export default function RecommendationsPage() {
     setSelected({ id: `rec-${Date.now()}`, name: '', text: '', source: 'linkedin' })
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
+    <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="text-center mb-10">
         <motion.h1
           className="text-xl sm:text-3xl md:text-4xl font-bold mb-6 font-press-start-2p"
@@ -203,10 +254,36 @@ export default function RecommendationsPage() {
           </p>
         </div>
       ) : (
-        <div className="columns-1 md:columns-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {recommendations.map((rec, i) => {
             const Card = rec.source === 'quote' ? QuoteCard : LinkedInCard
-            return <Card key={rec.id} rec={rec} index={i} isAdmin={isAdmin} onEdit={() => setSelected(rec)} />
+            return (
+              <div
+                key={rec.id}
+                className={`flex flex-col min-w-0 ${dragged === rec.id ? 'opacity-40' : ''}`}
+                onDragOver={(e) => dragged && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (dragged) move(dragged, i)
+                  setDragged(null)
+                }}
+              >
+                {isAdmin && (
+                  <ReorderBar
+                    index={i}
+                    count={recommendations.length}
+                    busy={pending !== null}
+                    onMove={(to) => move(rec.id, to)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', rec.id) // Firefox needs data to start a drag
+                      setDragged(rec.id)
+                    }}
+                    onDragEnd={() => setDragged(null)}
+                  />
+                )}
+                <Card rec={rec} index={i} isAdmin={isAdmin} onEdit={() => setSelected(rec)} />
+              </div>
+            )
           })}
         </div>
       )}
