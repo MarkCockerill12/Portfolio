@@ -6,36 +6,19 @@ import { Pencil, Plus, Quote, MessageSquareQuote, ChevronLeft, ChevronRight, Gri
 import HoverText from '../components/HoverText'
 import EditableText from '../components/EditableText'
 import RecommendationModal from '../components/RecommendationModal'
+import RecommendationViewer, { RecommendationByline } from '../components/RecommendationViewer'
 import { Linkedin } from '../components/BrandIcons'
 import { celebrate, useCatalog } from '@/lib/portfolio-store'
 import { useIsAdmin } from '@/lib/use-admin'
 import { DEFAULT_RECOMMENDATIONS, LINKEDIN_PROFILE } from '@/lib/default-content'
 import { Recommendation } from '@/lib/types'
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('')
-
-const Avatar = ({ rec }: { rec: Recommendation }) =>
-  rec.avatar ? (
-    // Small, already-sized thumbnails from R2; next/image adds nothing here.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={rec.avatar} alt={rec.name} className="w-14 h-14 rounded-full object-cover shrink-0" />
-  ) : (
-    <div className="w-14 h-14 rounded-full shrink-0 bg-gradient-to-br from-blue-500 to-blue-800 text-white flex items-center justify-center font-bold text-lg">
-      {initials(rec.name)}
-    </div>
-  )
-
 interface CardProps {
   rec: Recommendation
   index: number
   isAdmin: boolean
   onEdit: () => void
+  onOpen?: () => void
 }
 
 interface ReorderProps {
@@ -82,51 +65,37 @@ const AdminPencil = ({ onEdit }: { onEdit: () => void }) => (
 )
 
 /** Mirrors LinkedIn's own recommendation layout so it reads as one at a glance. */
-const LinkedInCard = ({ rec, index, isAdmin, onEdit }: CardProps) => {
-  const [expanded, setExpanded] = useState(false)
+const LinkedInCard = ({ rec, index, isAdmin, onEdit, onOpen }: CardProps) => {
   const long = rec.text.length > 420
-
-  const name = rec.linkedin ? (
-    <a href={rec.linkedin} target="_blank" rel="noopener noreferrer" className="hover:text-[#0A66C2] hover:underline">
-      {rec.name}
-    </a>
-  ) : (
-    rec.name
-  )
 
   return (
     <motion.article
-      className="flex-1 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
+      onClick={(e) => {
+        // Links and buttons on the card keep their own behaviour.
+        if (!(e.target as HTMLElement).closest('a, button')) onOpen?.()
+      }}
+      className="flex-1 cursor-pointer hover:shadow-xl bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700/50 p-6"
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4, delay: (index % 4) * 0.08 }}
     >
       <header className="flex items-start gap-4">
-        <Avatar rec={rec} />
-        <div className="flex-1 min-w-0">
-          <h2 className="font-bold text-lg leading-tight text-gray-900 dark:text-gray-100">{name}</h2>
-          {rec.headline && <p className="text-sm text-gray-600 dark:text-gray-300 leading-snug">{rec.headline}</p>}
-          {(rec.date || rec.relationship) && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {[rec.date, rec.relationship].filter(Boolean).join(', ')}
-            </p>
-          )}
-        </div>
+        <RecommendationByline rec={rec} />
         <div className="flex items-center gap-1 shrink-0">
           {isAdmin && <AdminPencil onEdit={onEdit} />}
           <Linkedin className="w-5 h-5 text-[#0A66C2] dark:text-[#70B5F9]" />
         </div>
       </header>
-      <p className={`mt-4 text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line ${long && !expanded ? 'line-clamp-6' : ''}`}>
+      <p className={`mt-4 text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line ${long ? 'line-clamp-6' : ''}`}>
         {rec.text}
       </p>
       {long && (
         <button
-          onClick={() => setExpanded((v) => !v)}
+          onClick={onOpen}
           className="mt-1 text-sm font-semibold text-gray-500 hover:text-[#0A66C2] cursor-pointer"
         >
-          {expanded ? 'Show less' : '…see more'}
+          …see more
         </button>
       )}
     </motion.article>
@@ -170,6 +139,7 @@ export default function RecommendationsPage() {
 
   // Holds the new order while it is being saved, so a move shows immediately.
   const [pending, setPending] = useState<Recommendation[] | null>(null)
+  const [viewing, setViewing] = useState<Recommendation | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
 
   const recommendations = pending ?? data?.recommendations ?? DEFAULT_RECOMMENDATIONS
@@ -281,12 +251,16 @@ export default function RecommendationsPage() {
                     onDragEnd={() => setDragged(null)}
                   />
                 )}
-                <Card rec={rec} index={i} isAdmin={isAdmin} onEdit={() => setSelected(rec)} />
+                <Card rec={rec} index={i} isAdmin={isAdmin} onEdit={() => setSelected(rec)} onOpen={() => setViewing(rec)} />
               </div>
             )
           })}
         </div>
       )}
+
+      <AnimatePresence>
+        {viewing && <RecommendationViewer rec={viewing} onClose={() => setViewing(null)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {selected && (

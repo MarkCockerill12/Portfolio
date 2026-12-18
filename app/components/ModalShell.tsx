@@ -34,6 +34,8 @@ interface ModalShellProps {
   onEdit?: () => void
   /** Extra classes for the centred window title, e.g. to constrain its width. */
   titleClassName?: string
+  /** Width cap of the window. */
+  widthClassName?: string
 }
 
 /**
@@ -49,6 +51,7 @@ export default function ModalShell({
   isEditing = false,
   onEdit,
   titleClassName = '',
+  widthClassName = 'max-w-2xl',
 }: ModalShellProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   useDismissable(modalRef, onClose)
@@ -65,7 +68,7 @@ export default function ModalShell({
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden"
+        className={`bg-white dark:bg-gray-800 rounded-lg shadow-xl ${widthClassName} w-full max-h-[90vh] overflow-hidden`}
       >
         {/* Window Header */}
         <div className="bg-gray-100 dark:bg-gray-700 px-4 py-3 rounded-t-lg border-b border-gray-200 dark:border-gray-600">
